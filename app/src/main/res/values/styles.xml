@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 15+ draws the app under a transparent status bar; without this its icons stay white on the light theme. -->
+    <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowLightStatusBar">?android:attr/isLightTheme</item>
+    </style>
+</resources>
