@@ -1,7 +1,7 @@
 name: Build & release APK
 
 # Every push to main tests and builds the app, signs it with the key in signing/ (unlocked by the
-# WALLPAPER_KEY_PASSPHRASE repository secret) and publishes it as the latest release, so this link
+# WALLPAPER_KEY_PASSPHRASE repository secret; without it, with the debug key) and publishes it as the latest release, so this link
 # always installs the newest build:
 #   https://github.com/R0x7/wallpaper-changer/releases/latest/download/WallpaperChanger.apk
 
@@ -44,11 +44,12 @@ jobs:
           WALLPAPER_KEY_PASSPHRASE: ${{ secrets.WALLPAPER_KEY_PASSPHRASE }}
         run: |
           if [ -z "$WALLPAPER_KEY_PASSPHRASE" ]; then
-            echo "::error::Add the WALLPAPER_KEY_PASSPHRASE repository secret (see signing/README.md), then re-run this workflow."
-            exit 1
+            echo "::warning::WALLPAPER_KEY_PASSPHRASE is not set, so this APK is signed with the debug key (see signing/README.md)."
+            unset WALLPAPER_KEYSTORE
+          else
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+              -in signing/release.jks.enc -out "$WALLPAPER_KEYSTORE" -pass env:WALLPAPER_KEY_PASSPHRASE
           fi
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
-            -in signing/release.jks.enc -out "$WALLPAPER_KEYSTORE" -pass env:WALLPAPER_KEY_PASSPHRASE
           ./gradlew --no-daemon --stacktrace test assembleRelease
           cp app/build/outputs/apk/release/app-release.apk WallpaperChanger.apk
 

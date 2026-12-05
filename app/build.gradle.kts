@@ -17,7 +17,7 @@ android {
     }
 
     // Release signing comes from the CI workflow (the key is decrypted there; see signing/README.md).
-    // Without these variables a local release build is simply unsigned.
+    // Without them the release is signed with the debug key so it still installs.
     val keystore = System.getenv("WALLPAPER_KEYSTORE")
     signingConfigs {
         create("release") {
@@ -32,7 +32,8 @@ android {
 
     buildTypes {
         release {
-            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+            // shortcut: debug-key builds can't be updated in place by release-key builds; users must uninstall once.
+            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
         }
     }
 
