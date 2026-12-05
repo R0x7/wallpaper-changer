@@ -15,13 +15,13 @@ import kotlin.concurrent.thread
 private fun prefs(c: Context) = c.getSharedPreferences("rules", Context.MODE_PRIVATE)
 
 fun loadRules(c: Context): List<Rule> = prefs(c).getStringSet("rules", emptySet())!!
-    .map { it.split(",").let { (minute, target, image) -> Rule(minute.toInt(), target.toInt(), image) } }
+    .map { s -> s.split(",").let { Rule(it[0].toInt(), it[1].toInt(), it[2], it.getOrNull(3)?.toInt() ?: it[0].toInt()) } }
     .sortedBy { it.minute }
 
 fun saveRules(c: Context, rules: List<Rule>) = prefs(c).edit()
-    .putStringSet("rules", rules.map { "${it.minute},${it.target},${it.image}" }.toSet()).apply()
+    .putStringSet("rules", rules.map { "${it.minute},${it.target},${it.image},${it.end}" }.toSet()).apply()
 
-/** Arms an alarm for the next rule, then puts up whatever wallpaper each screen should have right now. */
+/** Arms an alarm for the next rule start or end, then puts up whatever wallpaper each screen should have right now. */
 @Synchronized
 fun sync(c: Context) {
     val rules = loadRules(c)
@@ -30,7 +30,7 @@ fun sync(c: Context) {
 
     val alarms = c.getSystemService(AlarmManager::class.java)
     val wake = PendingIntent.getBroadcast(c, 0, Intent(c, WallpaperReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-    val next = nextStart(rules, now)
+    val next = nextChange(rules, now)
     if (next == null) alarms.cancel(wake) else {
         cal.set(Calendar.HOUR_OF_DAY, next / 60)
         cal.set(Calendar.MINUTE, next % 60)

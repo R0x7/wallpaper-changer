@@ -51,14 +51,17 @@ class MainActivity : Activity() {
         show(loadRules(this))
     }
 
-    /** Image picked: ask when it starts and on which screen, then save the rule. */
+    /** Image picked: ask when it starts and ends and on which screen, then save the rule. */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val picked = data?.data ?: return
+        val is24 = DateFormat.is24HourFormat(this)
         TimePickerDialog(this, { _, hour, minute ->
-            AlertDialog.Builder(this).setTitle("Show on").setItems(screens) { _, screen ->
-                change { it + Rule(hour * 60 + minute, screen + 1, copyIn(picked)) }
-            }.show()
-        }, 8, 0, DateFormat.is24HourFormat(this)).apply { setTitle("Show from") }.show()
+            TimePickerDialog(this, { _, endHour, endMinute ->
+                AlertDialog.Builder(this).setTitle("Show on").setItems(screens) { _, screen ->
+                    change { it + Rule(hour * 60 + minute, screen + 1, copyIn(picked), endHour * 60 + endMinute) }
+                }.show()
+            }, hour, minute, is24).apply { setTitle("Show until (same time = all day)") }.show()
+        }, 8, 0, is24).apply { setTitle("Show from") }.show()
     }
 
     /** Edits the rule list off the main thread (copying and setting images is slow), then re-syncs and redraws. */
@@ -96,9 +99,9 @@ class MainActivity : Activity() {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val row = super.getView(position, convertView, parent)
                 val rule = rules[position]
-                val from = LocalTime.of(rule.minute / 60, rule.minute % 60)
-                    .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-                row.findViewById<TextView>(android.R.id.text1).text = "From $from\n${screens[rule.target - 1]}"
+                val time = { m: Int -> LocalTime.of(m / 60, m % 60).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
+                val range = if (rule.end == rule.minute) "All day from ${time(rule.minute)}" else "${time(rule.minute)} – ${time(rule.end)}"
+                row.findViewById<TextView>(android.R.id.text1).text = "$range\n${screens[rule.target - 1]}"
                 row.findViewById<ImageView>(android.R.id.icon).setImageBitmap(thumbs[position])
                 return row
             }
